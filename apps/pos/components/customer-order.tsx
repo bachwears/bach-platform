@@ -83,7 +83,7 @@ export function CustomerOrder() {
         for (const r of data ?? []) {
           const v = r.value as Record<string, unknown>;
           if (r.key === "delivery")
-            setRule({ fee: Number(v.fee_usd_cents ?? 500), freeOver: Number(v.free_over_usd_cents ?? 10000) });
+            setRule({ fee: Number(v.fee_usd_cents ?? 500), freeOver: v.free_enabled === false ? 0 : Number(v.free_over_usd_cents ?? 10000) });
           if (r.key === "pickup") setPickupOk(v.enabled === true && String(v.address ?? "").trim() !== "");
         }
       });
@@ -205,7 +205,7 @@ export function CustomerOrder() {
       ? Math.round((subtotal * promoState.value) / 100)
       : Math.min(promoState.value, subtotal)
     : 0;
-  const delivery = fulfilment === "pickup" || !lines.length ? 0 : subtotal - promoOff < rule.freeOver ? rule.fee : 0;
+  const delivery = fulfilment === "pickup" || !lines.length ? 0 : rule.freeOver <= 0 || subtotal - promoOff < rule.freeOver ? rule.fee : 0;
   const total = subtotal - promoOff + delivery;
 
   const phoneOk = normPhone(phone).length >= 7 && normPhone(phone).length <= 15;

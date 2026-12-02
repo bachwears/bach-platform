@@ -485,7 +485,9 @@ export default function CartPage() {
                   {lbp ? <p className="type-meta text-muted-foreground tabular-nums lg:text-end">{lbp}</p> : null}
                   <p className="type-meta text-muted-foreground lg:mt-2">
                     {delivery
-                      ? t(locale, "sf.cart.withDelivery", { v: usd(delivery), f: usd(deliveryRule.freeOver) })
+                      ? deliveryRule.freeOver > 0
+                        ? t(locale, "sf.cart.withDelivery", { v: usd(delivery), f: usd(deliveryRule.freeOver) })
+                        : t(locale, "sf.cart.withDeliveryOnly", { v: usd(delivery) })
                       : t(locale, "sf.cart.freeDelivery")}
                   </p>
                   <PointsEarn goods={subtotal} signedIn={signedIn !== false} />

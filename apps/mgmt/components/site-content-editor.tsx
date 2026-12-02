@@ -10,6 +10,7 @@ import { HintDot } from "@bach/ui/components/hint-dot";
 import { Icon } from "@bach/ui/components/icon";
 
 import { CropUpload } from "./crop-upload";
+import { DeliverySettings } from "./delivery-settings";
 import { IntlWaitlistList } from "./intl-waitlist-list";
 
 interface Hero {
@@ -313,6 +314,8 @@ export function SiteContentEditor() {
           {colsVisible ? "ظاهرين عالموقع" : "مخفيين عن الموقع"}
         </label>
       </div>
+
+      <DeliverySettings />
 
       <div className="space-y-4 border p-5">
         <h2 className="flex items-center gap-2 font-medium">

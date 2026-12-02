@@ -439,6 +439,7 @@
   "sf.co.delivery": "Delivery",
   "sf.co.deliveryFree": "Free",
   "sf.co.freeFrom": "Free delivery from {v}",
+  "sf.cart.withDeliveryOnly": "Includes {v} delivery",
   "sf.cart.withDelivery": "Includes {v} delivery · free from {f}",
   "sf.cart.freeDelivery": "Free delivery included",
   "sf.shop.outOfStock": "Out of stock",
