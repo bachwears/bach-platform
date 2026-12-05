@@ -45,6 +45,7 @@ export function VariantManager({
   const [colour, setColour] = useState<Colour | null>(null);
   const { colours } = useColours();
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   // one block per colour, sizes in size order
@@ -61,22 +62,54 @@ export function VariantManager({
   async function addVariant(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNote(null);
     if (!colour) return setError("اختار اللون");
     if (!sizes.length) return setError("اختار مقاس واحد أقل شي");
     // a colour this product already has keeps its code (it's inside the SKUs on the labels)
-    const same = variants.find((v) => v.color_en.toLowerCase() === colour.name_en.toLowerCase());
+    const same =
+      variants.find((v) => v.color_en.toLowerCase() === colour.name_en.toLowerCase()) ??
+      variants.find((v) => v.color_code === colour.code);
     const colorCode = same?.color_code ?? colour.code;
-    setBusy("add");
-    const { data, error: insertError } = await supabaseBrowser()
-      .from("product_variants")
-      .insert(sizes.map((s) => ({ product_id: productId, size: s, color_code: colorCode, color_en: colour.name_en, color_ar: colour.name_ar })))
-      .select("id");
-    setBusy(null);
-    if (insertError) {
-      setError(insertError.code === "23505" ? "واحد من هالمقاسات بهاللون موجود من قبل" : "ما زبط: " + insertError.message);
-      return;
+    // sizes this colour already has are skipped (a stopped one is switched back on),
+    // so ticking the full size run to fill the gaps just works
+    const have = new Map(variants.filter((v) => v.color_code === colorCode).map((v) => [v.size.toUpperCase(), v]));
+    const fresh = sizes.filter((s) => !have.has(s.toUpperCase()));
+    const revive = sizes.map((s) => have.get(s.toUpperCase())).filter((v): v is Variant => !!v && !v.is_active);
+    const already = sizes.filter((s) => have.get(s.toUpperCase())?.is_active);
+    if (!fresh.length && !revive.length) {
+      return setError(`هالمقاسات موجودة من قبل بهاللون: ${already.join("، ")}`);
     }
-    if (!data?.length) return setError(NOT_SAVED);
+    setBusy("add");
+    const sb = supabaseBrowser();
+    if (fresh.length) {
+      const { data, error: insertError } = await sb
+        .from("product_variants")
+        .insert(fresh.map((s) => ({ product_id: productId, size: s, color_code: colorCode, color_en: same?.color_en ?? colour.name_en, color_ar: same?.color_ar ?? colour.name_ar })))
+        .select("id");
+      if (insertError) {
+        setBusy(null);
+        setError(insertError.code === "23505" ? "واحد من هالمقاسات بهاللون موجود من قبل — حدّث الصفحة وجرّب." : "ما زبط: " + insertError.message);
+        return;
+      }
+      if (!data?.length) {
+        setBusy(null);
+        return setError(NOT_SAVED);
+      }
+    }
+    if (revive.length) {
+      const { error: err } = await sb.from("product_variants").update({ is_active: true }).in("id", revive.map((v) => v.id));
+      if (err) {
+        setBusy(null);
+        return setError("انزادت الجديدة، بس ما قدرنا نرجّع نفعّل الموقّفة: " + err.message);
+      }
+    }
+    setBusy(null);
+    const parts = [
+      fresh.length ? `انزاد: ${fresh.join("، ")}` : "",
+      revive.length ? `رجع انفعّل: ${revive.map((v) => v.size).join("، ")}` : "",
+      already.length ? `كانو موجودين: ${already.join("، ")}` : "",
+    ].filter(Boolean);
+    setNote(parts.join(" · "));
     setSizes([]);
     router.refresh();
   }
@@ -187,7 +220,7 @@ export function VariantManager({
           <p className="text-xs text-muted-foreground">اختار اللون من اللائحة ونقّي المقاسات. الـ SKU والباركود بينعملو لحالهن.</p>
         </div>
       </form>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="text-sm text-destructive">{error}</p> : note ? <p role="status" className="text-sm text-muted-foreground">{note}</p> : null}
     </div>
   );
 }
