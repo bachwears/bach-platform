@@ -29,7 +29,15 @@ interface Campaign {
   ends_on: string | null;
   status: string;
   affected_products: string[];
+  /** website + POS customer orders */
+  online: boolean;
+  /** sales at the shop till */
+  in_store: boolean;
 }
+
+/** "الموقع والطلبات" / "المحل" — where a campaign's discount applies. */
+const channelLabel = (c: { online: boolean; in_store: boolean }) =>
+  c.online && c.in_store ? "عالموقع والكاشير" : c.online ? "عالموقع وطلبات الكاشير بس" : "بالمحل بس";
 
 interface Promo {
   id: string;
@@ -65,6 +73,8 @@ export function Marketing() {
   const [cSeason, setCSeason] = useState("winter");
   const [cCategory, setCCategory] = useState("");
   const [cEnds, setCEnds] = useState("");
+  const [cOnline, setCOnline] = useState(true);
+  const [cInStore, setCInStore] = useState(true);
   // new promo form
   const [pCode, setPCode] = useState("");
   const [pValue, setPValue] = useState("10");
@@ -120,8 +130,11 @@ export function Marketing() {
 
   async function createCampaign() {
     if (!cName.trim() || busy) return;
+    if (!cOnline && !cInStore) return fail("نقّي وين بيمشي الخصم: الموقع، المحل، أو الاتنين.");
     setBusy(true);
     const { error: err } = await supabase.from("campaigns").insert({
+      online: cOnline,
+      in_store: cInStore,
       name_ar: cName.trim(),
       percent_off: parseInt(cPct, 10) || 10,
       target_kind: cKind,
@@ -134,6 +147,18 @@ export function Marketing() {
     else {
       setCName("");
       flash("انحفظت كمسودة — انشرها لما تكون جاهز.");
+      void load();
+    }
+  }
+
+  async function setChannels(c: Campaign, online: boolean, inStore: boolean) {
+    if (!online && !inStore) return fail("لازم يبقى مكان واحد أقل شي — إذا بدك توقّف الخصم كلّو، أنهي الحملة.");
+    setBusy(true);
+    const { error: err } = await supabase.rpc("set_campaign_channels", { p_id: c.id, p_online: online, p_in_store: inStore });
+    setBusy(false);
+    if (err) fail(`ما مشي التعديل: ${err.message}`);
+    else {
+      flash(c.status === "live" ? `تمام — «${c.name_ar}» صار ${channelLabel({ online, in_store: inStore })}، فوراً.` : `انحفظ — «${c.name_ar}» رح تمشي ${channelLabel({ online, in_store: inStore })}.`);
       void load();
     }
   }
@@ -235,7 +260,7 @@ export function Marketing() {
       <section className="border p-4">
         <h2 className="flex items-center gap-2 font-medium"><Icon name="campaigns" size={18} className="text-muted-foreground" />الحملات</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          "20% على كل الشتوي" = اختار الهدف والنسبة، انشر — الأسعار بتتنزّل فوراً وبترجع لما تنهيها.
+          "20% على كل الشتوي" = اختار الهدف والنسبة ووين بيمشي (الموقع وطلبات الكاشير، البيع بالمحل، أو الاتنين)، انشر — الأسعار بتتنزّل فوراً وبترجع لما تنهيها. فيك تغيّر وين بيمشي حتى وهي شغّالة.
         </p>
         <div className="mt-3 grid items-end gap-3 sm:grid-cols-5">
           <div className="space-y-1 sm:col-span-2">
@@ -281,7 +306,18 @@ export function Marketing() {
             <Label htmlFor="mk-c-ends">تاريخ الانتهاء (اختياري)</Label>
             <Input id="mk-c-ends" type="date" value={cEnds} onChange={(e) => setCEnds(e.target.value)} className="w-40" dir="ltr" />
           </div>
-          <Button size="sm" disabled={busy || !cName.trim()} onClick={() => void createCampaign()}>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">وين بيمشي الخصم</legend>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4 accent-foreground" checked={cOnline} onChange={(e) => setCOnline(e.target.checked)} />
+              الموقع + طلبات الكاشير (pos/order)
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4 accent-foreground" checked={cInStore} onChange={(e) => setCInStore(e.target.checked)} />
+              البيع بالمحل (كاشير المحل)
+            </label>
+          </fieldset>
+          <Button size="sm" disabled={busy || !cName.trim() || (!cOnline && !cInStore)} onClick={() => void createCampaign()}>
             احفظ كمسودة
           </Button>
         </div>
@@ -290,12 +326,13 @@ export function Marketing() {
           <p className="mt-4 text-sm text-muted-foreground">ما في حملات بعد — عبّي الخانات فوق واحفظها كمسودة، وبعدين انشرها.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b text-start text-muted-foreground">
                 <th className="py-2 font-normal">الحملة</th>
                 <th className="py-2 font-normal">الخصم</th>
                 <th className="py-2 font-normal">الهدف</th>
+                <th className="py-2 font-normal">وين</th>
                 <th className="py-2 font-normal">الحالة</th>
                 <th className="py-2 font-normal"></th>
               </tr>
@@ -309,6 +346,30 @@ export function Marketing() {
                     {c.target_kind === "all" ? "الكل" : c.target_kind === "season" ? SEASONS.find(([k]) => k === c.target_season)?.[1] : categories.find((x) => x.id === c.target_category)?.name_ar ?? "فئة"}
                   </td>
                   <td className="py-2">
+                    <div className="space-y-1 text-xs">
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-foreground"
+                          checked={c.online}
+                          disabled={busy || c.status === "ended"}
+                          onChange={(e) => void setChannels(c, e.target.checked, c.in_store)}
+                        />
+                        الموقع + طلبات الكاشير
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-foreground"
+                          checked={c.in_store}
+                          disabled={busy || c.status === "ended"}
+                          onChange={(e) => void setChannels(c, c.online, e.target.checked)}
+                        />
+                        البيع بالمحل
+                      </label>
+                    </div>
+                  </td>
+                  <td className="py-2">
                     <Badge variant={c.status === "live" ? "default" : "secondary"}>
                       {c.status === "live" ? `شغّالة (${c.affected_products.length})` : c.status === "draft" ? "مسودة" : "منتهية"}
                     </Badge>
@@ -319,7 +380,7 @@ export function Marketing() {
                         size="sm"
                         disabled={busy}
                         onClick={() => {
-                          if (window.confirm(`تنشر «${c.name_ar}»؟ الأسعار بتنزل ${c.percent_off}% فوراً عالموقع والكاشير.`)) void publish(c.id);
+                          if (window.confirm(`تنشر «${c.name_ar}»؟ الأسعار بتنزل ${c.percent_off}% فوراً ${channelLabel(c)}.`)) void publish(c.id);
                         }}
                       >
                         انشر الحملة

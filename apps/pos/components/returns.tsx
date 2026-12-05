@@ -222,7 +222,7 @@ export function Returns({
       return;
     }
     const select =
-      "id, sku, size, color_en, price_usd_cents_override, products!inner(name_en, price_usd_cents, sale_price_usd_cents), inventory_levels(branch_id, quantity, reserved)";
+      "id, sku, size, color_en, price_usd_cents_override, products!inner(name_en, price_usd_cents, sale_price_usd_cents:store_sale_price_usd_cents), inventory_levels(branch_id, quantity, reserved)";
     const { data } = await supabase
       .from("product_variants")
       .select(select)

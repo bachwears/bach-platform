@@ -23,7 +23,7 @@ const STOCKS: Array<{ key: string; label: string; w: number; h: number }> = [
 const MAX_LABELS = 1500;
 
 const SELECT =
-  "id, product_id, sku, barcode, size, color_en, products!inner(name_en, price_usd_cents, sale_price_usd_cents, status, auto_archived, category_id), inventory_levels(quantity)";
+  "id, product_id, sku, barcode, size, color_en, products!inner(name_en, price_usd_cents, sale_price_usd_cents:store_sale_price_usd_cents, status, auto_archived, category_id), inventory_levels(quantity)";
 
 interface LabelVariant {
   id: string;

@@ -5,6 +5,7 @@ import { supabaseServer } from "@bach/supabase/server";
 import { t } from "@bach/i18n";
 
 import { getLocale, lhref, pick } from "../../../lib/locale";
+import { withDelivery } from "../../../lib/delivery-text";
 
 const BASE = "https://bachwears.com";
 
@@ -41,7 +42,7 @@ export async function generateMetadata({
   const [{ slug }, locale] = await Promise.all([params, getLocale()]);
   const supabase = await supabaseServer();
   const { data: a } = await supabase.from("help_articles").select("title_en, title_ar, body_en, body_ar").eq("slug", slug).maybeSingle();
-  const body = a ? pick(locale, a.body_en, a.body_ar) : "";
+  const body = a ? await withDelivery(pick(locale, a.body_en, a.body_ar), locale === "ar" ? "ar" : "en") : "";
   const title = a ? `${pick(locale, a.title_en, a.title_ar)} — BACH Wears Help` : undefined;
   const description = body ? snippet(body) : undefined;
   return {
@@ -65,7 +66,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
   if (!article) notFound();
 
   const title = pick(locale, article.title_en, article.title_ar);
-  const body = pick(locale, article.body_en, article.body_ar);
+  const body = await withDelivery(pick(locale, article.body_en, article.body_ar), locale === "ar" ? "ar" : "en");
   const url = `${BASE}${lhref(locale, `/help/${slug}`)}`;
 
   // AEO (§12): Q&A-shaped articles are marked up as an FAQ, the rest as an Article.

@@ -76,7 +76,7 @@ export async function refreshCatalog(supabase: SupabaseClient, branchId: string)
       supabase
         .from("product_variants")
         .select(
-          "id, product_id, sku, barcode, size, color_en, color_ar, price_usd_cents_override, products!inner(name_en, price_usd_cents, sale_price_usd_cents, status), inventory_levels(branch_id, quantity, reserved)",
+          "id, product_id, sku, barcode, size, color_en, color_ar, price_usd_cents_override, products!inner(name_en, price_usd_cents, sale_price_usd_cents:store_sale_price_usd_cents, status), inventory_levels(branch_id, quantity, reserved)",
         )
         .eq("is_active", true)
         .neq("products.status", "archived")

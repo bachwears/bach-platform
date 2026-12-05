@@ -205,6 +205,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@bach/services':
+        specifier: workspace:*
+        version: link:../services
       '@bach/supabase':
         specifier: workspace:*
         version: link:../supabase

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { t } from "@bach/i18n";
 
 import { getLocale, lhref } from "../lib/locale";
+import { withDelivery } from "../lib/delivery-text";
 
 export interface PolicyContent {
   title?: string;
@@ -53,7 +54,8 @@ export async function PolicyPage({
   const locale = await getLocale();
   const c = (content ?? {}) as PolicyContent;
   const title = c.title || fallback.title;
-  const body = c.body || fallback.body;
+  // {{delivery}} etc. follow MGMT → محتوى الموقع → التوصيل
+  const body = await withDelivery(c.body || fallback.body);
   const paragraphs = body.split(/\n\s*\n/).filter(Boolean);
 
   return (

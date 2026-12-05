@@ -147,24 +147,59 @@ function block(title: string, body: string): string {
   return body.trim() ? `\n=== ${title} ===\n${body.trim()}\n` : "";
 }
 
+// {{delivery}} / {{delivery_fee}} / {{free_delivery_from}} in Help articles and
+// policy pages follow MGMT → محتوى الموقع → التوصيل. Copy of
+// packages/services/src/delivery-text.ts (edge functions can't import the workspace).
+interface DeliveryText { feeCents: number; freeOverCents: number | null }
+async function deliveryText(): Promise<DeliveryText> {
+  const { data } = await supabase.from("site_content").select("value").eq("key", "delivery").maybeSingle();
+  const v = (data?.value ?? {}) as { fee_usd_cents?: number; free_over_usd_cents?: number; free_enabled?: boolean };
+  return { feeCents: Number(v.fee_usd_cents ?? 500), freeOverCents: v.free_enabled === false ? null : Number(v.free_over_usd_cents ?? 10000) };
+}
+const dollars = (c: number) => (Number.isInteger(c / 100) ? String(c / 100) : (c / 100).toFixed(2));
+function fillDelivery(text: string, r: DeliveryText, lang: "en" | "ar"): string {
+  if (!text || !text.includes("{{")) return text ?? "";
+  const fee = dollars(r.feeCents);
+  const free = r.freeOverCents == null ? "" : dollars(r.freeOverCents);
+  const sentence =
+    lang === "ar"
+      ? r.feeCents <= 0
+        ? "التوصيل مجاني."
+        : r.freeOverCents == null
+          ? `التوصيل ${fee}$ بينزاد على الطلب بالـcheckout.`
+          : `التوصيل ${fee}$ بينزاد على الطلب بالـcheckout، ومجاني للطلبات من ${free}$ وطالع (بعد الخصم).`
+      : r.feeCents <= 0
+        ? "Delivery is free."
+        : r.freeOverCents == null
+          ? `Delivery is $${fee}, added at checkout.`
+          : `Delivery is $${fee}, added at checkout, and free on orders of $${free} or more (after discounts).`;
+  return text
+    .replace(/\{\{\s*delivery\s*\}\}/g, sentence)
+    .replace(/\{\{\s*delivery_fee\s*\}\}/g, lang === "ar" ? `${fee}$` : `$${fee}`)
+    .replace(/\{\{\s*free_delivery_from\s*\}\}/g, free ? (lang === "ar" ? `${free}$` : `$${free}`) : "");
+}
+
 async function kbBlock(staffRole: string | null): Promise<string> {
   let q = supabase.from("help_articles").select("title_en, title_ar, body_en, body_ar, audiences").eq("is_published", true).order("sort");
   if (!staffRole) q = q.contains("audiences", ["customer"]);
   else if (staffRole !== "super_admin") q = q.overlaps("audiences", [staffRole, "all_staff", "customer"]);
-  const { data } = await q;
+  const [{ data }, d] = await Promise.all([q, deliveryText()]);
   return (data ?? [])
-    .map((a) => `## ${a.title_en} / ${a.title_ar}\nEN: ${a.body_en}\nAR: ${a.body_ar}`)
+    .map((a) => `## ${a.title_en} / ${a.title_ar}\nEN: ${fillDelivery(a.body_en, d, "en")}\nAR: ${fillDelivery(a.body_ar, d, "ar")}`)
     .join("\n\n");
 }
 
 async function policyBlock(): Promise<string> {
-  const { data } = await supabase.from("site_content").select("key, value").in("key", ["page_shipping", "page_returns", "home_banner"]);
-  const parts: string[] = [];
+  const [{ data }, d] = await Promise.all([
+    supabase.from("site_content").select("key, value").in("key", ["page_shipping", "page_returns", "home_banner"]),
+    deliveryText(),
+  ]);
+  const parts: string[] = [`DELIVERY (live setting): ${fillDelivery("{{delivery}}", d, "en")}`];
   for (const row of data ?? []) {
     const v = row.value as Record<string, unknown>;
     if (row.key === "home_banner" && v.enabled && v.text) parts.push(`CURRENT PROMO: ${v.text}`);
-    if (row.key === "page_shipping") parts.push(`SHIPPING POLICY (${v.title}):\n${v.body}`);
-    if (row.key === "page_returns") parts.push(`RETURNS POLICY (${v.title}):\n${v.body}`);
+    if (row.key === "page_shipping") parts.push(`SHIPPING POLICY (${v.title}):\n${fillDelivery(String(v.body ?? ""), d, "en")}`);
+    if (row.key === "page_returns") parts.push(`RETURNS POLICY (${v.title}):\n${fillDelivery(String(v.body ?? ""), d, "en")}`);
   }
   return parts.join("\n\n");
 }

@@ -1,4 +1,5 @@
 import { supabaseServer } from "@bach/supabase/server";
+import { deliveryTextFrom, fillDeliveryText } from "@bach/services";
 
 const CATEGORY_AR: Record<string, string> = {
   Staff: "عام للموظفين",
@@ -26,10 +27,13 @@ export async function StaffHelp() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const [{ data: profile }, { data }] = await Promise.all([
+  const [{ data: profile }, { data }, { data: deliveryRow }] = await Promise.all([
     supabase.from("profiles").select("role").eq("id", user?.id ?? "").maybeSingle(),
     supabase.from("help_articles").select("slug, category, title_ar, body_ar, audiences").order("sort"),
+    supabase.from("site_content").select("value").eq("key", "delivery").maybeSingle(),
   ]);
+  // {{delivery}} etc. follow MGMT → محتوى الموقع → التوصيل
+  const delivery = deliveryTextFrom(deliveryRow?.value);
   const role = (profile?.role as string | undefined) ?? "";
   const rows = (data ?? []) as Article[];
   const isStaffArticle = (a: Article) => a.audiences.some((x) => x !== "customer");
@@ -42,7 +46,7 @@ export async function StaffHelp() {
   const item = (a: Article) => (
     <details key={a.slug} id={a.slug} className="scroll-mt-24 rounded-lg border p-4">
       <summary className="cursor-pointer font-medium">{a.title_ar}</summary>
-      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{a.body_ar}</p>
+      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{fillDeliveryText(a.body_ar, delivery, "ar")}</p>
     </details>
   );
 

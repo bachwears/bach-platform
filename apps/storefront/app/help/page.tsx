@@ -5,6 +5,8 @@ import { supabaseServer } from "@bach/supabase/server";
 import { t } from "@bach/i18n";
 
 import { getLocale, lhref, pick } from "../../lib/locale";
+import { fillDeliveryText } from "@bach/services";
+import { getDeliveryText } from "../../lib/delivery-text";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -24,11 +26,12 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     .from("help_articles")
     .select("slug, category, title_en, title_ar, body_en, body_ar")
     .order("sort");
+  const delivery = await getDeliveryText();
   const all = (articles ?? []).map((a) => ({
     slug: a.slug,
     category: a.category,
     title: pick(locale, a.title_en, a.title_ar),
-    body: pick(locale, a.body_en, a.body_ar),
+    body: fillDeliveryText(pick(locale, a.body_en, a.body_ar), delivery, locale === "ar" ? "ar" : "en"),
   }));
 
   const byCategory = new Map<string, typeof all>();
