@@ -59,6 +59,7 @@ const PAYMENT_LABEL: Record<string, string> = {
   cod: "Cash on delivery",
   whish: "Whish",
   stripe: "Card",
+  cybersource: "Card",
   cash: "Cash",
 };
 const paymentLabel = (p: Payload) => PAYMENT_LABEL[String(p.payment ?? "cod")] ?? "Cash on delivery";

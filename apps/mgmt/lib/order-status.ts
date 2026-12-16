@@ -37,6 +37,7 @@ export const PAYMENT_LABELS: Record<string, string> = {
   cod: "كاش عند التسليم",
   whish: "Whish",
   stripe: "بطاقة",
+  cybersource: "بطاقة (بلوم)",
   wallet: "المحفظة",
 };
 

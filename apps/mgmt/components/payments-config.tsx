@@ -12,6 +12,7 @@ const KIND_META: Record<string, { icon: IconName; note: string }> = {
   cash: { icon: "cash", note: "كاش بالمحل — الكاشير." },
   cod: { icon: "courier", note: "الدفع عند الاستلام للطلبات الأونلاين." },
   whish: { icon: "whish", note: "ويش موني — جاهز للتفعيل لما يجهز الحساب." },
+  cybersource: { icon: "card", note: "فيزا/ماستركارد عبر بوابة بنك بلوم (Cybersource) مع 3-D Secure. التفعيل = مفاتيح الـREST + هالزر. إذا كانت شغّالة، هيّي يلّي بتطلع للزبون كخيار «بطاقة»." },
   stripe: { icon: "card", note: "فيزا/ماستركارد عبر Stripe — التكامل جاهز بالكامل؛ التفعيل = مفاتيح + هالزر، بلا أي تعديل كود. بانتظار السجل التجاري." },
 };
 
@@ -26,7 +27,8 @@ interface Method {
 export function PaymentsConfig() {
   const supabase = supabaseBrowser();
   const [methods, setMethods] = useState<Method[]>([]);
-  const [stripeReady, setStripeReady] = useState<boolean | null>(null);
+  // card gateways: does the edge function have its keys? (503 = dormant)
+  const [ready, setReady] = useState<Record<string, boolean | null>>({ stripe: null, cybersource: null });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -37,22 +39,24 @@ export function PaymentsConfig() {
 
   useEffect(() => {
     void load();
-    // Ask the checkout function whether Stripe keys exist (503 = dormant).
-    fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/stripe-checkout`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-      },
-      body: JSON.stringify({}),
-    })
-      .then((r) => setStripeReady(r.status !== 503))
-      .catch(() => setStripeReady(null));
+    for (const kind of ["stripe", "cybersource"]) {
+      fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/${kind}-checkout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify({}),
+      })
+        // 400 = the function is there with its keys; anything else is not a yes
+        .then((r) => setReady((cur) => ({ ...cur, [kind]: r.status === 503 || r.status === 404 ? false : r.status === 400 ? true : null })))
+        .catch(() => setReady((cur) => ({ ...cur, [kind]: null })));
+    }
   }, [load]);
 
   async function toggle(m: Method) {
-    if (m.kind === "stripe" && !m.is_enabled && stripeReady === false) {
-      setError("مفاتيح Stripe مش محطوطة بعد — حط المفاتيح بالـsecrets وبعدين فعّل.");
+    if (m.kind in ready && !m.is_enabled && ready[m.kind] === false) {
+      setError("مفاتيح هالبوابة مش محطوطة بعد — حط المفاتيح بالـsecrets وبعدين فعّل.");
       return;
     }
     setBusy(true);
@@ -80,11 +84,11 @@ export function PaymentsConfig() {
                 {m.display_name_ar} <span className="text-sm text-muted-foreground" dir="ltr">· {m.display_name_en}</span>
               </p>
               <p className="mt-0.5 max-w-md text-sm text-muted-foreground">{KIND_META[m.kind]?.note}</p>
-              {m.kind === "stripe" && (
+              {m.kind in ready && (
                 <p className="mt-1 text-xs">
-                  {stripeReady === null ? (
+                  {ready[m.kind] === null ? (
                     <span className="text-muted-foreground">عم نفحص المفاتيح…</span>
-                  ) : stripeReady ? (
+                  ) : ready[m.kind] ? (
                     <span className="text-green-600 dark:text-green-400">المفاتيح موجودة — جاهز للتفعيل.</span>
                   ) : (
                     <span className="text-muted-foreground">نايم (dormant) — ما في مفاتيح بعد.</span>
@@ -109,6 +113,9 @@ export function PaymentsConfig() {
           </div>
         </div>
       ))}
+      <p className="text-xs text-muted-foreground">
+        تفعيل بطاقات بلوم: <span dir="ltr" className="font-mono">supabase secrets set CYBERSOURCE_MERCHANT_ID=… CYBERSOURCE_KEY_ID=… CYBERSOURCE_SHARED_SECRET=… CYBERSOURCE_ENV=production</span> وبعدين كبسة «فعّلها». بلا <span dir="ltr" className="font-mono">CYBERSOURCE_ENV</span> بتضلّ عالبيئة التجريبية.
+      </p>
       <p className="text-xs text-muted-foreground">
         تفعيل Stripe لاحقاً: <span dir="ltr" className="font-mono">supabase secrets set STRIPE_SECRET_KEY=sk_live_… STRIPE_WEBHOOK_SECRET=whsec_…</span> وبعدين كبسة «فعّلها» — بلا أي نشر جديد.
       </p>

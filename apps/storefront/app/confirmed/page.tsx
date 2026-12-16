@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 export default async function ConfirmedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ n?: string }>;
+  searchParams: Promise<{ n?: string; paid?: string }>;
 }) {
-  const [{ n }, locale, supabase] = await Promise.all([searchParams, getLocale(), supabaseServer()]);
+  const [{ n, paid }, locale, supabase] = await Promise.all([searchParams, getLocale(), supabaseServer()]);
   // Signed-in customers already have the order in their account; only guests
   // get the "create an account" offer.
   const {
@@ -33,7 +33,7 @@ export default async function ConfirmedPage({
           {n ? (
             <p className="type-label mt-5 text-base tracking-wide">{t(locale, "sf.confirmed.order", { n })}</p>
           ) : null}
-          <p className="mt-4 leading-relaxed text-muted-foreground">{t(locale, "sf.confirmed.body")}</p>
+          <p className="mt-4 leading-relaxed text-muted-foreground">{t(locale, paid === "1" ? "sf.confirmed.bodyPaid" : "sf.confirmed.body")}</p>
           <div className="mt-8 space-y-4">
             <Link
               href={lhref(locale, user ? "/account?open=orders" : "/account/new")}

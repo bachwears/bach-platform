@@ -161,7 +161,7 @@ export default function CheckoutPage() {
       setRate(rateRow ? Number(rateRow.lbp_per_usd) : null);
       const { data: sess } = await supabase.auth.getSession();
       setSignedIn(!!sess.session);
-      const { data: pm } = await supabase.from("payment_methods").select("kind").eq("is_enabled", true).in("kind", ["cod", "stripe"]);
+      const { data: pm } = await supabase.from("payment_methods").select("kind").eq("is_enabled", true).in("kind", ["cod", "stripe", "cybersource"]);
       void supabase.auth.getUser().then(async ({ data: u }) => {
         if (!u.user) return;
         const { data: c } = await supabase
@@ -192,7 +192,9 @@ export default function CheckoutPage() {
         fill(setCity, last?.ship_city);
         fill(setAddress, last?.ship_address);
       });
-      const kinds = (pm ?? []).map((x) => x.kind);
+      // one "Card" option: the BLOM gateway when it is on, otherwise Stripe
+      const on = (pm ?? []).map((x) => x.kind);
+      const kinds = on.includes("cybersource") ? on.filter((k) => k !== "stripe") : on;
       if (kinds.length) setMethods(kinds.sort());
     }
     void load();
@@ -383,6 +385,11 @@ export default function CheckoutPage() {
     } catch {
       /* storage unavailable */
     }
+    // BLOM card: the order is placed and held; payment happens on the next page
+    if (payMethod === "cybersource") {
+      router.replace(lhref(locale, `/pay?o=${data![0].order_id}`));
+      return;
+    }
     router.replace(lhref(locale, `/confirmed?n=${data![0].order_number}`));
   }
 
@@ -559,6 +566,7 @@ export default function CheckoutPage() {
                   (isPickup && pickup
                     ? payOption("cod", t(locale, "sf.co.payAtShop"), pickup.payNote || t(locale, "sf.co.pickupCashNote"))
                     : payOption("cod", t(locale, "sf.co.cod"), t(locale, "sf.co.codSub")))}
+                {methods.includes("cybersource") && payOption("cybersource", t(locale, "sf.co.card"), t(locale, "sf.co.cardSub"))}
                 {methods.includes("stripe") && payOption("stripe", t(locale, "sf.co.card"), t(locale, "sf.co.cardSub"))}
               </div>
             </Step>
@@ -691,7 +699,7 @@ export default function CheckoutPage() {
             )}
             {/* the pieces as paid (after promo and any wallet reward), delivery excluded */}
             <PointsEarn goods={total - delivery} signedIn={signedIn} className="mt-2" />
-            <p className="mt-4 text-xs text-muted-foreground">{isPickup ? (payMethod === "cod" ? t(locale, "sf.co.pickupCashNote") : "") : t(locale, "sf.co.cashNote")}</p>
+            <p className="mt-4 text-xs text-muted-foreground">{isPickup ? (payMethod === "cod" ? t(locale, "sf.co.pickupCashNote") : "") : payMethod === "cod" ? t(locale, "sf.co.cashNote") : ""}</p>
             <Link href={lhref(locale, "/cart")} className="type-meta mt-4 inline-block underline underline-offset-4 hover:opacity-60">
               {t(locale, "sf.co.editBag")}
             </Link>

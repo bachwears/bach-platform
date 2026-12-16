@@ -588,5 +588,17 @@
   "sf.intl.needContact": "Add an email or a WhatsApp number.",
   "sf.intl.privacy": "We'll only use it to tell you when international delivery opens.",
   "sf.intl.abroadPhone": "This looks like a number from outside Lebanon. We deliver within Lebanon only for now — see below to hear when international delivery opens, or use a Lebanese number.",
-  "sf.intl.outside": "Outside Lebanon?"
+  "sf.intl.outside": "Outside Lebanon?",
+  "sf.pay.eyebrow": "Secure payment",
+  "sf.pay.title": "Pay by card",
+  "sf.pay.order": "Order #{n}",
+  "sf.pay.loading": "Opening the secure payment form…",
+  "sf.pay.confirming": "Confirming your payment with the bank…",
+  "sf.pay.secure": "Your card details go straight to BLOM Bank's secure gateway. BACH never sees or stores them.",
+  "sf.pay.declined": "The payment didn't go through. You can try again or use another card.",
+  "sf.pay.failed": "We couldn't open the payment form. Please try again.",
+  "sf.pay.held": "Your order is reserved for 24 hours while payment is pending.",
+  "sf.pay.retry": "Try again",
+  "sf.pay.review": "We're confirming your payment with the bank and will contact you shortly. Please don't pay again.",
+  "sf.confirmed.bodyPaid": "Your payment went through. We'll call you shortly to confirm delivery details — keep your order number handy."
 }

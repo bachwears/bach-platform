@@ -56,8 +56,8 @@ const SELECT =
   "id, number, invoice_number, status, channel, total_usd_cents, discount_usd_cents, subtotal_usd_cents, tva_usd_cents, delivery_usd_cents, lbp_per_usd, payment_method, fulfilment, ship_name, ship_phone, ship_city, ship_address, note, created_at, branches(name), customers(id, full_name, phone, balance_usd_cents), order_items(variant_id, name_en, size, color_en, sku, quantity, unit_price_usd_cents, line_total_usd_cents), order_payments(method, currency, amount_minor)";
 
 /** The payment method's icon (cash on delivery is cash; store credit is the wallet). */
-const METHOD_ICON: Record<string, IconName> = { cash: "cash", cod: "cash", whish: "whish", stripe: "card", credit: "wallet" };
-const METHOD_EN: Record<string, string> = { credit: "Store credit", whish: "Whish", cod: "Cash on delivery", stripe: "Card" };
+const METHOD_ICON: Record<string, IconName> = { cash: "cash", cod: "cash", whish: "whish", stripe: "card", cybersource: "card", credit: "wallet" };
+const METHOD_EN: Record<string, string> = { credit: "Store credit", whish: "Whish", cod: "Cash on delivery", stripe: "Card", cybersource: "Card" };
 
 /** Rebuild the till receipt from what the sale recorded (a reprint). */
 function receiptOf(o: Inv): ReceiptData {

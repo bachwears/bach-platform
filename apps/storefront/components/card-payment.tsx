@@ -1,0 +1,187 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { t } from "@bach/i18n";
+
+import { lhref, useLocale } from "../lib/locale-client";
+import { track } from "../lib/track";
+
+/** The slice of Cybersource's Unified Checkout browser library this page uses. */
+interface Checkout {
+  mount(target: { paymentSelection: string; paymentScreen: string }): Promise<string>;
+  destroy(): void;
+}
+interface UcClient {
+  createCheckout(options?: { autoProcessing?: boolean }): Promise<Checkout>;
+  destroy(): void;
+}
+declare global {
+  interface Window {
+    VAS?: { UnifiedCheckout(sessionJwt: string): Promise<UcClient> };
+  }
+}
+
+type Phase = "loading" | "ready" | "confirming" | "declined" | "failed" | "review";
+
+const FN = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/cybersource-checkout`;
+
+async function gateway(body: Record<string, unknown>) {
+  try {
+    const res = await fetch(FN, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify(body),
+    });
+    return { ok: res.ok, data: (await res.json().catch(() => ({}))) as Record<string, any> };
+  } catch {
+    // offline or the gateway is unreachable: the page offers a retry
+    return { ok: false, data: {} as Record<string, any> };
+  }
+}
+
+function loadLibrary(src: string, integrity: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    if (integrity) s.integrity = integrity;
+    s.crossOrigin = "anonymous";
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("library failed to load"));
+    document.head.appendChild(s);
+  });
+}
+
+/**
+ * Card payment for an order that was just placed. The card form is
+ * Cybersource's own widget (BLOM Bank's gateway): card details and 3-D Secure
+ * never touch BACH. Whatever the widget reports, the server checks the
+ * payment with the bank before the order counts as paid.
+ */
+export function CardPayment({ orderId }: { orderId: string }) {
+  const locale = useLocale();
+  const router = useRouter();
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [order, setOrder] = useState<{ number: number; total: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const live = useRef<{ checkout?: Checkout; client?: UcClient }>({});
+
+  const done = useCallback(
+    (n: number) => router.replace(lhref(locale, `/confirmed?n=${n}&paid=1`)),
+    [router, locale],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const cleanup = () => {
+      try {
+        live.current.checkout?.destroy();
+        live.current.client?.destroy();
+      } catch {
+        /* already gone */
+      }
+      live.current = {};
+    };
+
+    async function run() {
+      setPhase("loading");
+      const start = await gateway({ action: "session", order_id: orderId, origin: window.location.origin });
+      if (cancelled) return;
+      if (start.data.paid) return done(start.data.number);
+      if (!start.ok || !start.data.session) return setPhase("failed");
+      setOrder({ number: start.data.number, total: start.data.total_usd_cents });
+
+      let result: string | undefined;
+      let refused = false;
+      try {
+        await loadLibrary(start.data.library, start.data.integrity);
+        if (cancelled || !window.VAS) return cancelled ? undefined : setPhase("failed");
+        const client = await window.VAS.UnifiedCheckout(start.data.session);
+        const checkout = await client.createCheckout({ autoProcessing: true });
+        live.current = { client, checkout };
+        if (cancelled) return cleanup();
+        setPhase("ready");
+        result = await checkout.mount({ paymentSelection: "#card-pay-buttons", paymentScreen: "#card-pay-form" });
+      } catch (e) {
+        // declined, 3-D Secure failed or the shopper closed the form; the
+        // server still gets asked, in case the bank took the payment anyway
+        refused = true;
+        track("checkout_step", { source: "card_error", meta: { reason: String((e as { reason?: string })?.reason ?? "error").slice(0, 60) } });
+      }
+      if (cancelled) return;
+      setPhase("confirming");
+      cleanup();
+      const check = await gateway({ action: "confirm", order_id: orderId, ...(result ? { result } : {}) });
+      if (cancelled) return;
+      if (check.data.paid) return done(check.data.number);
+      if (check.data.review) return setPhase("review");
+      setPhase(refused || check.data.declined ? "declined" : "failed");
+    }
+
+    if (orderId) void run();
+    else setPhase("failed");
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [orderId, attempt, done]);
+
+  const busy = phase === "loading" || phase === "confirming";
+  return (
+    <div>
+      <p className="type-meta text-muted-foreground">{t(locale, "sf.pay.eyebrow")}</p>
+      <h1 className="type-display mt-4 text-4xl">{t(locale, "sf.pay.title")}</h1>
+      {order ? (
+        <p className="type-label mt-5 flex justify-between border-y py-4">
+          <span>{t(locale, "sf.pay.order", { n: String(order.number) })}</span>
+          <span dir="ltr">${(order.total / 100).toFixed(2)}</span>
+        </p>
+      ) : null}
+
+      {busy ? (
+        <p className="mt-8 text-sm text-muted-foreground" role="status">
+          {t(locale, phase === "loading" ? "sf.pay.loading" : "sf.pay.confirming")}
+        </p>
+      ) : null}
+
+      {/* the widget draws into these; kept mounted while it is live */}
+      <div className={phase === "ready" ? "mt-8" : "hidden"}>
+        <div id="card-pay-buttons" />
+        <div id="card-pay-form" className="mt-4" />
+        <p className="mt-6 text-xs text-muted-foreground">{t(locale, "sf.pay.secure")}</p>
+      </div>
+
+      {phase === "declined" || phase === "failed" ? (
+        <div className="mt-8" role="alert">
+          <p className="text-sm">{t(locale, phase === "declined" ? "sf.pay.declined" : "sf.pay.failed")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t(locale, "sf.pay.held")}</p>
+          <button
+            type="button"
+            onClick={() => setAttempt((a) => a + 1)}
+            className="type-label mt-6 inline-grid h-12 place-items-center bg-foreground px-10 text-background hover:opacity-90"
+          >
+            {t(locale, "sf.pay.retry")}
+          </button>
+        </div>
+      ) : null}
+
+      {phase === "review" ? (
+        <div className="mt-8" role="status">
+          <p className="text-sm">{t(locale, "sf.pay.review")}</p>
+          {order ? (
+            <Link
+              href={lhref(locale, `/track?n=${order.number}`)}
+              className="type-label mt-6 inline-block underline underline-offset-4 hover:opacity-60"
+            >
+              {t(locale, "sf.confirmed.trackLink")}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
