@@ -18,6 +18,8 @@ interface Recap {
   city: string;
   address: string;
   wallet: boolean;
+  /** paid online by card before this page was reached */
+  card?: boolean;
   /** set when the order is collected from the shop (free pickup) */
   pickup?: { address: string; hours: string };
 }
@@ -120,7 +122,7 @@ export function OrderRecap({ n }: { n: string }) {
         <div>
           <dt className="type-meta text-muted-foreground">{t(locale, "sf.co.payment")}</dt>
           <dd className="mt-1">
-            {t(locale, recap.wallet ? "sf.confirmed.paidWallet" : recap.pickup ? "sf.confirmed.payAtShop" : "sf.co.cod")}
+            {t(locale, recap.wallet ? "sf.confirmed.paidWallet" : recap.card ? "sf.confirmed.paidCard" : recap.pickup ? "sf.confirmed.payAtShop" : "sf.co.cod")}
           </dd>
         </div>
       </dl>

@@ -85,7 +85,7 @@ async function alreadyPaid(orderId: string): Promise<boolean> {
   return !!data?.length;
 }
 
-async function session(k: CyberKeys, order: Order, origin: string): Promise<Response> {
+async function session(k: CyberKeys, order: Order, origin: string, classic: boolean): Promise<Response> {
   if (order.status !== "pending") return json({ error: "order not payable" }, 400);
   if (await alreadyPaid(order.id)) return json({ paid: true, number: order.number });
 
@@ -99,6 +99,12 @@ async function session(k: CyberKeys, order: Order, origin: string): Promise<Resp
   if (order.ship_phone) billTo.phoneNumber = order.ship_phone;
   if (email) billTo.email = email;
 
+  // With every billing detail already on the order the shopper types the card
+  // and nothing else. Anything missing, or a retry ("classic"), keeps the
+  // gateway's own billing form.
+  const billingKnown = !!(billTo.firstName && billTo.lastName && billTo.address1 && billTo.locality && billTo.email);
+  const direct = billingKnown && !classic;
+
   const types = (Deno.env.get("CYBERSOURCE_PAYMENT_TYPES") ?? "PANENTRY")
     .split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
 
@@ -109,7 +115,7 @@ async function session(k: CyberKeys, order: Order, origin: string): Promise<Resp
     allowedCardNetworks: ["VISA", "MASTERCARD"],
     allowedPaymentTypes: types,
     captureMandate: {
-      billingType: "FULL",
+      billingType: direct ? "NONE" : "FULL",
       requestEmail: !email,
       requestPhone: false,
       requestShipping: false,
@@ -138,6 +144,7 @@ async function session(k: CyberKeys, order: Order, origin: string): Promise<Resp
   }
   return json({
     session: jwt,
+    direct,
     library: lib.src,
     integrity: lib.integrity,
     number: order.number,
@@ -235,7 +242,7 @@ Deno.serve(async (req) => {
   const k = keys();
   if (!k) return json({ error: "card payments not configured" }, 503);
 
-  let body: { action?: string; order_id?: string; origin?: string; result?: string };
+  let body: { action?: string; order_id?: string; origin?: string; result?: string; classic?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -250,7 +257,7 @@ Deno.serve(async (req) => {
     if (body.action === "session") {
       const origin = (body.origin ?? "").replace(/\/$/, "");
       if (!ORIGIN_OK.test(origin)) return json({ error: "bad origin" }, 400);
-      return await session(k, order, origin);
+      return await session(k, order, origin, body.classic === true);
     }
     if (body.action === "confirm") {
       const result = typeof body.result === "string" && body.result.length < 20000 ? body.result : undefined;

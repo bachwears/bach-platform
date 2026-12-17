@@ -116,7 +116,7 @@
   "sf.co.cod": "Cash on delivery",
   "sf.co.codSub": "Pay when it arrives — USD or LBP",
   "sf.co.card": "Card",
-  "sf.co.cardSub": "Visa / Mastercard — secure checkout",
+  "sf.co.cardSub": "Credit, debit and prepaid cards, including Whish and other Visa cards. Verified by your bank (3-D Secure).",
   "sf.co.promo": "Promo code (optional)",
   "sf.co.apply": "Apply",
   "sf.co.promoOk": "Code applied — you save {v}.",
@@ -592,7 +592,7 @@
   "sf.pay.eyebrow": "Secure payment",
   "sf.pay.title": "Pay by card",
   "sf.pay.order": "Order #{n}",
-  "sf.pay.loading": "Opening the secure payment form…",
+  "sf.pay.loading": "Opening the secure card form…",
   "sf.pay.confirming": "Confirming your payment with the bank…",
   "sf.pay.secure": "Your card details go straight to BLOM Bank's secure gateway. BACH never sees or stores them.",
   "sf.pay.declined": "The payment didn't go through. You can try again or use another card.",
@@ -600,5 +600,9 @@
   "sf.pay.held": "Your order is reserved for 24 hours while payment is pending.",
   "sf.pay.retry": "Try again",
   "sf.pay.review": "We're confirming your payment with the bank and will contact you shortly. Please don't pay again.",
-  "sf.confirmed.bodyPaid": "Your payment went through. We'll call you shortly to confirm delivery details — keep your order number handy."
+  "sf.confirmed.bodyPaid": "Your payment went through and your order is confirmed. We'll be in touch shortly — keep your order number handy.",
+  "sf.co.placeCard": "Continue to payment — {v}",
+  "sf.co.cardNote": "Next step: enter your card on BLOM Bank's secure form. Nothing is charged until you confirm there.",
+  "sf.pay.accepted": "Credit, debit and prepaid, including Whish cards",
+  "sf.confirmed.paidCard": "Paid by card"
 }

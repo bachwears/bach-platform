@@ -196,6 +196,10 @@ export default function CheckoutPage() {
       const on = (pm ?? []).map((x) => x.kind);
       const kinds = on.includes("cybersource") ? on.filter((k) => k !== "stripe") : on;
       if (kinds.length) setMethods(kinds.sort());
+      // card is the default whenever it is offered; cash stays one tap away
+      const card = kinds.find((k) => k === "cybersource" || k === "stripe");
+      if (card) setPayMethod(card);
+      else if (kinds.length && !kinds.includes("cod")) setPayMethod(kinds[0]!);
     }
     void load();
   }, [router, locale]);
@@ -219,6 +223,8 @@ export default function CheckoutPage() {
   const walletPays = subtotal - outfitDiscount - promoDiscount - walletDiscount + delivery;
   const walletOffered = walletBalance > 0 && walletBalance >= walletPays;
   const payingWallet = payMethod === "wallet" && walletOffered;
+  const cardKind = methods.find((k) => k === "cybersource" || k === "stripe");
+  const payingCard = payMethod === "cybersource" || payMethod === "stripe";
   const total = subtotal - outfitDiscount - promoDiscount + delivery - (payingWallet ? walletDiscount : 0);
   // one checkout_start per visit, once the bag's prices are in
   const started = useRef(false);
@@ -238,8 +244,8 @@ export default function CheckoutPage() {
   // The wallet option hides when the balance no longer covers the order (e.g. a promo
   // was removed): fall back to cash on delivery rather than keep a hidden choice.
   useEffect(() => {
-    if (payMethod === "wallet" && !walletOffered) setPayMethod("cod");
-  }, [payMethod, walletOffered]);
+    if (payMethod === "wallet" && !walletOffered) setPayMethod(cardKind ?? "cod");
+  }, [payMethod, walletOffered, cardKind]);
     const phoneOk = phone.replace(/[^0-9+]/g, "").length >= 7;
   const emailOk = !email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
   // Delivery within Lebanon only: a number from abroad can't place a delivery
@@ -379,6 +385,7 @@ export default function CheckoutPage() {
           city: isPickup ? "" : city.trim(),
           address: isPickup ? "" : address.trim(),
           wallet: payMethod === "wallet",
+          card: payMethod === "cybersource",
           pickup: isPickup && pickup ? { address: pickup.address, hours: pickup.hours } : undefined,
         }),
       );
@@ -554,6 +561,22 @@ export default function CheckoutPage() {
 
             <Step n={pickup ? 4 : 3} title={t(locale, "sf.co.payment")}>
               <div role="radiogroup" aria-label={t(locale, "sf.co.payment")} className="border-t">
+                {cardKind &&
+                  payOption(
+                    cardKind,
+                    t(locale, "sf.co.card"),
+                    <>
+                      <span className="mb-2 flex flex-wrap gap-2">
+                        <span className="type-meta border px-2 py-1 text-foreground">Visa</span>
+                        <span className="type-meta border px-2 py-1 text-foreground">Mastercard</span>
+                      </span>
+                      {t(locale, "sf.co.cardSub")}
+                    </>,
+                  )}
+                {methods.includes("cod") &&
+                  (isPickup && pickup
+                    ? payOption("cod", t(locale, "sf.co.payAtShop"), pickup.payNote || t(locale, "sf.co.pickupCashNote"))
+                    : payOption("cod", t(locale, "sf.co.cod"), t(locale, "sf.co.codSub")))}
                 {walletOffered &&
                   payOption(
                     "wallet",
@@ -562,12 +585,6 @@ export default function CheckoutPage() {
                       Balance ${(walletBalance / 100).toFixed(2)} · you pay ≈ ${(walletPays / 100).toFixed(2)}
                     </span>,
                   )}
-                {methods.includes("cod") &&
-                  (isPickup && pickup
-                    ? payOption("cod", t(locale, "sf.co.payAtShop"), pickup.payNote || t(locale, "sf.co.pickupCashNote"))
-                    : payOption("cod", t(locale, "sf.co.cod"), t(locale, "sf.co.codSub")))}
-                {methods.includes("cybersource") && payOption("cybersource", t(locale, "sf.co.card"), t(locale, "sf.co.cardSub"))}
-                {methods.includes("stripe") && payOption("stripe", t(locale, "sf.co.card"), t(locale, "sf.co.cardSub"))}
               </div>
             </Step>
 
@@ -636,7 +653,7 @@ export default function CheckoutPage() {
                 disabled={busy || summary.length === 0 || !priced.ready || !!priced.error}
                 onClick={() => void placeOrder()}
               >
-                {busy ? t(locale, "sf.co.placing") : t(locale, "sf.co.place", { v: usd(total) })}
+                {busy ? t(locale, "sf.co.placing") : t(locale, payingCard ? "sf.co.placeCard" : "sf.co.place", { v: usd(total) })}
               </button>
               <p className="mt-3 hidden text-center text-xs text-muted-foreground lg:block">{t(locale, "sf.co.consent")}</p>
             </div>
@@ -699,7 +716,7 @@ export default function CheckoutPage() {
             )}
             {/* the pieces as paid (after promo and any wallet reward), delivery excluded */}
             <PointsEarn goods={total - delivery} signedIn={signedIn} className="mt-2" />
-            <p className="mt-4 text-xs text-muted-foreground">{isPickup ? (payMethod === "cod" ? t(locale, "sf.co.pickupCashNote") : "") : payMethod === "cod" ? t(locale, "sf.co.cashNote") : ""}</p>
+            <p className="mt-4 text-xs text-muted-foreground">{payingCard ? t(locale, "sf.co.cardNote") : isPickup ? (payMethod === "cod" ? t(locale, "sf.co.pickupCashNote") : "") : payMethod === "cod" ? t(locale, "sf.co.cashNote") : ""}</p>
             <Link href={lhref(locale, "/cart")} className="type-meta mt-4 inline-block underline underline-offset-4 hover:opacity-60">
               {t(locale, "sf.co.editBag")}
             </Link>
