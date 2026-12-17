@@ -156,6 +156,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <div className="space-y-1">
               <h2 className="flex items-center gap-2 font-medium"><Icon name="card" size={18} className="text-muted-foreground" />طريقة الدفع</h2>
               <p>{paymentLabel(order.payment_method)}</p>
+              {order.payment_method === "cybersource" || order.payment_method === "stripe" ? (
+                <p className="text-xs text-muted-foreground">
+                  {(order.order_payments ?? []).length > 0
+                    ? "مدفوع بالبطاقة — المبلغ عند البنك، ما في شي ينقبض من الزبون."
+                    : order.status === "cancelled"
+                      ? "الزبون ما كمّل الدفع بالبطاقة."
+                      : "بانتظار الدفع بالبطاقة — ما تحضّر الطلب قبل ما يبيّن مدفوع."}
+                </p>
+              ) : null}
               {order.payment_method === "cod" ? (
                 <p className="text-xs text-muted-foreground">
                   {isPickup ? "بيندفع بالمحل وقت الاستلام — كاش أو Whish." : "بيندفع للمندوب وقت التسليم."}
@@ -243,10 +252,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   : "لسّا ما في دفعات مسجّلة."}
               </p>
             ) : null}
+            {(order.order_payments ?? []).some((p: Record<string, unknown>) => p.gateway_ref) ? (
+              <p className="text-xs text-muted-foreground">دفعات البطاقة مأكّدة من بنك بلوم قبل ما تتسجّل. مرجع البنك بيلاقيها بالـBusiness Center.</p>
+            ) : null}
             {(order.order_payments ?? []).map((p: Record<string, unknown>) => (
               <Row
                 key={String(p.id)}
-                label={`${paymentLabel(String(p.method))} · ${p.currency === "USD" ? "دولار" : "ليرة"}`}
+                label={`${paymentLabel(String(p.method))} · ${p.currency === "USD" ? "دولار" : "ليرة"}${p.gateway_ref ? ` · مرجع ${String(p.gateway_ref)}` : ""}`}
                 value={
                   p.currency === "USD"
                     ? usd(Number(p.amount_minor))
@@ -254,6 +266,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 }
               />
             ))}
+            {profile?.role === "super_admin" && order.channel === "online" ? (
+              <a href={`/payments?order=${order.number}`} className="inline-block text-xs underline underline-offset-4">
+                اطلب دفعة إضافية بالبطاقة (رابط دفع)
+              </a>
+            ) : null}
           </div>
         </div>
 

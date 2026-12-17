@@ -606,5 +606,13 @@
   "sf.pay.accepted": "ائتمان، خصم ومسبقة الدفع، ومنها بطاقات Whish",
   "sf.confirmed.paidCard": "مدفوع بالبطاقة",
   "sf.co.subCard": "ادفع بالبطاقة بأمان، أو كاش عند الاستلام. منتصل فيك لنأكّد قبل الشحن.",
-  "sf.footer.payments": "فيزا وماستركارد، محمية بـ 3-D Secure · كاش عند الاستلام"
+  "sf.footer.payments": "فيزا وماستركارد، محمية بـ 3-D Secure · كاش عند الاستلام",
+  "sf.pay.linkTitle": "دفعة لـ BACH Wears",
+  "sf.pay.linkPaid": "وصلت الدفعة. شكراً إلك.",
+  "sf.pay.linkPaidBody": "سجّلنا دفعتك ومنتواصل معك قريباً. ما في شي تاني مطلوب منك هون.",
+  "sf.pay.failedLink": "رابط الدفع هيدا مش متوفّر. يمكن خلصت مدّته أو اندفع من قبل — تواصل معنا ومنبعتلك رابط جديد.",
+  "sf.track.paidCard": "مدفوع بالبطاقة",
+  "sf.track.awaitingPayment": "الدفع بالبطاقة لسّا ما اكتمل",
+  "sf.track.payOnDelivery": "الدفع عند الاستلام",
+  "sf.track.payAtShop": "الدفع بالمحل وقت الاستلام"
 }

@@ -4,6 +4,24 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: "standalone",
   transpilePackages: ["@bach/ui", "@bach/i18n", "@bach/types", "@bach/services"],
+  // Baseline browser protections on every page (the card form lives on /pay):
+  // https only, no MIME sniffing, the site can't be framed by another site,
+  // and the address of a pay or order page is never sent to other sites.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      { source: "/pay", headers: [{ key: "Referrer-Policy", value: "same-origin" }, { key: "Cache-Control", value: "no-store" }] },
+    ];
+  },
   // retired product pages → their replacement, so shared links and search results keep working
   async redirects() {
     return [

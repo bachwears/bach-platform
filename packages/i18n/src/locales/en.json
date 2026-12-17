@@ -606,5 +606,13 @@
   "sf.pay.accepted": "Credit, debit and prepaid, including Whish cards",
   "sf.confirmed.paidCard": "Paid by card",
   "sf.co.subCard": "Pay securely by card, or cash on delivery. We'll call to confirm before dispatch.",
-  "sf.footer.payments": "Visa and Mastercard, secured by 3-D Secure · Cash on delivery"
+  "sf.footer.payments": "Visa and Mastercard, secured by 3-D Secure · Cash on delivery",
+  "sf.pay.linkTitle": "Payment to BACH Wears",
+  "sf.pay.linkPaid": "Payment received. Thank you.",
+  "sf.pay.linkPaidBody": "We've recorded your payment and will follow up with you shortly. There is nothing more to do here.",
+  "sf.pay.failedLink": "This payment link isn't available. It may have expired or been paid already — contact us and we'll send a new one.",
+  "sf.track.paidCard": "Paid by card",
+  "sf.track.awaitingPayment": "Card payment not completed yet",
+  "sf.track.payOnDelivery": "Pay on delivery",
+  "sf.track.payAtShop": "Pay at the shop when you collect"
 }

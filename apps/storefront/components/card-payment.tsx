@@ -30,7 +30,7 @@ declare global {
   }
 }
 
-type Phase = "loading" | "ready" | "confirming" | "declined" | "failed" | "review";
+type Phase = "loading" | "ready" | "confirming" | "declined" | "failed" | "review" | "paid";
 
 const FN = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/cybersource-checkout`;
 
@@ -55,7 +55,7 @@ function loadLibrary(src: string, integrity: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = src;
-    if (integrity) s.integrity = integrity;
+    s.integrity = integrity;
     s.crossOrigin = "anonymous";
     s.onload = () => resolve();
     s.onerror = () => reject(new Error("library failed to load"));
@@ -69,17 +69,19 @@ function loadLibrary(src: string, integrity: string): Promise<void> {
  * never touch BACH. Whatever the widget reports, the server checks the
  * payment with the bank before the order counts as paid.
  */
-export function CardPayment({ orderId }: { orderId: string }) {
+export function CardPayment({ orderId, request = "" }: { orderId: string; request?: string }) {
   const locale = useLocale();
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("loading");
-  const [order, setOrder] = useState<{ number: number; total: number } | null>(null);
+  // a payment link (MGMT → روابط الدفع) pays a set amount instead of an order
+  const isLink = !!request;
+  const [order, setOrder] = useState<{ number: number; total: number; reason?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const live = useRef<{ checkout?: { destroy(): void }; client?: UcClient }>({});
 
   const done = useCallback(
-    (n: number) => router.replace(lhref(locale, `/confirmed?n=${n}&paid=1`)),
-    [router, locale],
+    (n: number) => (isLink ? setPhase("paid") : router.replace(lhref(locale, `/confirmed?n=${n}&paid=1`))),
+    [router, locale, isLink],
   );
 
   useEffect(() => {
@@ -99,11 +101,12 @@ export function CardPayment({ orderId }: { orderId: string }) {
       // First try: the card form opens straight away. A retry goes back to the
       // gateway's standard two-step form, the one proven with a real payment.
       const classic = attempt > 0;
-      const start = await gateway({ action: "session", order_id: orderId, origin: window.location.origin, classic });
+      const what = isLink ? { request } : { order_id: orderId };
+      const start = await gateway({ action: "session", ...what, origin: window.location.origin, classic });
       if (cancelled) return;
+      if (start.data.number) setOrder({ number: start.data.number, total: start.data.total_usd_cents, reason: start.data.reason });
       if (start.data.paid) return done(start.data.number);
-      if (!start.ok || !start.data.session) return setPhase("failed");
-      setOrder({ number: start.data.number, total: start.data.total_usd_cents });
+      if (!start.ok || !start.data.session || !start.data.integrity) return setPhase("failed");
 
       let result: string | undefined;
       let refused = false;
@@ -133,20 +136,20 @@ export function CardPayment({ orderId }: { orderId: string }) {
       if (cancelled) return;
       setPhase("confirming");
       cleanup();
-      const check = await gateway({ action: "confirm", order_id: orderId, ...(result ? { result } : {}) });
+      const check = await gateway({ action: "confirm", ...what, ...(result ? { result } : {}) });
       if (cancelled) return;
       if (check.data.paid) return done(check.data.number);
       if (check.data.review) return setPhase("review");
       setPhase(refused || check.data.declined ? "declined" : "failed");
     }
 
-    if (orderId) void run();
+    if (orderId || request) void run();
     else setPhase("failed");
     return () => {
       cancelled = true;
       cleanup();
     };
-  }, [orderId, attempt, done]);
+  }, [orderId, request, isLink, attempt, done]);
 
   const busy = phase === "loading" || phase === "confirming";
   return (
@@ -155,12 +158,12 @@ export function CardPayment({ orderId }: { orderId: string }) {
       <h1 className="type-display mt-4 text-4xl">{t(locale, "sf.pay.title")}</h1>
       {order ? (
         <p className="type-label mt-5 flex justify-between border-y py-4">
-          <span>{t(locale, "sf.pay.order", { n: String(order.number) })}</span>
+          <span>{isLink ? order.reason || t(locale, "sf.pay.linkTitle") : t(locale, "sf.pay.order", { n: String(order.number) })}</span>
           <span dir="ltr">${(order.total / 100).toFixed(2)}</span>
         </p>
       ) : null}
 
-      <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <p className={`mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground ${phase === "paid" ? "hidden" : ""}`}>
         <CardMarks />
         <span>{t(locale, "sf.pay.accepted")}</span>
       </p>
@@ -191,8 +194,8 @@ export function CardPayment({ orderId }: { orderId: string }) {
 
       {phase === "declined" || phase === "failed" ? (
         <div className="mt-8" role="alert">
-          <p className="text-sm">{t(locale, phase === "declined" ? "sf.pay.declined" : "sf.pay.failed")}</p>
-          <p className="mt-2 text-xs text-muted-foreground">{t(locale, "sf.pay.held")}</p>
+          <p className="text-sm">{t(locale, phase === "declined" ? "sf.pay.declined" : isLink && !order ? "sf.pay.failedLink" : "sf.pay.failed")}</p>
+          {isLink ? null : <p className="mt-2 text-xs text-muted-foreground">{t(locale, "sf.pay.held")}</p>}
           <button
             type="button"
             onClick={() => setAttempt((a) => a + 1)}
@@ -203,10 +206,20 @@ export function CardPayment({ orderId }: { orderId: string }) {
         </div>
       ) : null}
 
+      {phase === "paid" ? (
+        <div className="mt-8" role="status">
+          <p className="type-label">{t(locale, "sf.pay.linkPaid")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t(locale, "sf.pay.linkPaidBody")}</p>
+          <Link href={lhref(locale, "/")} className="type-label mt-6 inline-block underline underline-offset-4 hover:opacity-60">
+            {t(locale, "sf.confirmed.continue")}
+          </Link>
+        </div>
+      ) : null}
+
       {phase === "review" ? (
         <div className="mt-8" role="status">
           <p className="text-sm">{t(locale, "sf.pay.review")}</p>
-          {order ? (
+          {order && !isLink ? (
             <Link
               href={lhref(locale, `/track?n=${order.number}`)}
               className="type-label mt-6 inline-block underline underline-offset-4 hover:opacity-60"

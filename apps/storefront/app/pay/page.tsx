@@ -7,12 +7,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function PayPage({ searchParams }: { searchParams: Promise<{ o?: string }> }) {
-  const { o } = await searchParams;
+export default async function PayPage({ searchParams }: { searchParams: Promise<{ o?: string; r?: string }> }) {
+  const { o, r } = await searchParams;
   return (
     <div className="min-h-dvh bg-background">
       <main className="mx-auto max-w-xl px-4 pb-24 pt-16 sm:pt-24">
-        <CardPayment orderId={o ?? ""} />
+        <CardPayment orderId={o ?? ""} request={r ?? ""} />
       </main>
     </div>
   );

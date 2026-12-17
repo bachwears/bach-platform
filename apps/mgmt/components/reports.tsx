@@ -127,10 +127,10 @@ export function Reports() {
       fetchAllPages((a, b) => supabase.from("order_returns").select("created_at, credit_usd_cents, order_return_payments(direction, currency, amount_minor)").gte("created_at", fromIso).lt("created_at", toIso).order("id").range(a, b)),
     ]);
     if (e1 || e2 || e3) throw new Error((e1 ?? e2 ?? e3)!.message);
-    const days = new Map<string, { orders: number; gross: number; disc: number; tva: number; total: number; returns: number; cashUsd: number; cashLbp: number; codUsd: number; codLbp: number; outUsd: number; outLbp: number }>();
+    const days = new Map<string, { orders: number; gross: number; disc: number; tva: number; total: number; returns: number; cashUsd: number; cashLbp: number; codUsd: number; codLbp: number; cardUsd: number; outUsd: number; outLbp: number }>();
     const day = (iso: string) => beirutYmd(iso);
     const get = (k: string) => {
-      if (!days.has(k)) days.set(k, { orders: 0, gross: 0, disc: 0, tva: 0, total: 0, returns: 0, cashUsd: 0, cashLbp: 0, codUsd: 0, codLbp: 0, outUsd: 0, outLbp: 0 });
+      if (!days.has(k)) days.set(k, { orders: 0, gross: 0, disc: 0, tva: 0, total: 0, returns: 0, cashUsd: 0, cashLbp: 0, codUsd: 0, codLbp: 0, cardUsd: 0, outUsd: 0, outLbp: 0 });
       return days.get(k)!;
     };
     for (const o of orders ?? []) {
@@ -143,8 +143,13 @@ export function Reports() {
     }
     for (const p of pays ?? []) {
       // till cash and courier-collected cash are kept apart: only the first is in the drawer
-      if (p.method !== "cash" && p.method !== "cod") continue;
+      if (p.method !== "cash" && p.method !== "cod" && p.method !== "cybersource" && p.method !== "stripe") continue;
       const d = get(day(p.created_at));
+      // card money goes to the bank, never the drawer: its own column
+      if (p.method === "cybersource" || p.method === "stripe") {
+        d.cardUsd += Number(p.amount_minor);
+        continue;
+      }
       if (p.method === "cod") {
         if (p.currency === "USD") d.codUsd += Number(p.amount_minor);
         else d.codLbp += Number(p.amount_minor);
@@ -165,11 +170,11 @@ export function Reports() {
     }
     const rows = [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, d]) => [
       k, d.orders, usdNum(d.gross), usdNum(d.disc), usdNum(d.tva), usdNum(d.total), usdNum(d.returns), usdNum(d.total - d.returns),
-      usdNum(d.cashUsd), d.cashLbp, usdNum(d.codUsd), d.codLbp, usdNum(d.outUsd), d.outLbp,
+      usdNum(d.cashUsd), d.cashLbp, usdNum(d.codUsd), d.codLbp, usdNum(d.cardUsd), usdNum(d.outUsd), d.outLbp,
       usdNum(d.cashUsd - d.outUsd), d.cashLbp - d.outLbp,
     ]);
     downloadCsv(`bach-daily-journal-${from}-to-${to}.csv`,
-      ["Date", "Orders", "Gross USD", "Discounts USD", "TVA USD", "Sales USD", "Returns USD", "Net Sales USD", "Cash In USD", "Cash In LBP", "COD Collected USD", "COD Collected LBP", "Refunds Out USD", "Refunds Out LBP", "Net Cash USD", "Net Cash LBP"],
+      ["Date", "Orders", "Gross USD", "Discounts USD", "TVA USD", "Sales USD", "Returns USD", "Net Sales USD", "Cash In USD", "Cash In LBP", "COD Collected USD", "COD Collected LBP", "Card Collected USD", "Refunds Out USD", "Refunds Out LBP", "Net Cash USD", "Net Cash LBP"],
       rows);
     return rows.length;
   }
@@ -250,10 +255,43 @@ export function Reports() {
     return rows.length;
   }
 
+  // Every card payment with the bank's own reference, to tick off against the
+  // BLOM settlement statement: order payments and paid payment links.
+  async function exportCardPayments(): Promise<number> {
+    const { fromIso, toIso } = range();
+    const [{ data: pays, error: e1 }, { data: reqs, error: e2 }] = await Promise.all([
+      fetchAllPages((a, b) => supabase.from("order_payments").select("created_at, method, amount_minor, gateway_ref, orders(number, ship_name, status)").in("method", ["cybersource", "stripe"]).gte("created_at", fromIso).lt("created_at", toIso).order("id").range(a, b)),
+      fetchAllPages((a, b) => supabase.from("payment_requests").select("number, paid_at, amount_usd_cents, reason, gateway_ref, customer_name, order_id").eq("status", "paid").gte("paid_at", fromIso).lt("paid_at", toIso).order("id").range(a, b)),
+    ]);
+    if (e1 || e2) throw new Error((e1 ?? e2)!.message);
+    type Req = { number: number; paid_at: string; amount_usd_cents: number; reason: string; gateway_ref: string | null; customer_name: string | null; order_id: string | null };
+    const byRef = new Map<string, Req>();
+    for (const r of (reqs ?? []) as Req[]) if (r.gateway_ref) byRef.set(r.gateway_ref, r);
+    const rows: Array<Array<string | number>> = [];
+    for (const p of (pays ?? []) as unknown as Array<{ created_at: string; method: string; amount_minor: number; gateway_ref: string | null; orders: { number: number; ship_name: string | null; status: string } | null }>) {
+      const link = p.gateway_ref ? byRef.get(p.gateway_ref) : undefined;
+      rows.push([
+        beirutYmd(p.created_at), p.created_at, link ? `Payment link PL${link.number}` : "Order payment", p.orders?.number ?? "", p.orders?.ship_name ?? "",
+        usdNum(Number(p.amount_minor)), p.gateway_ref ?? "", link?.reason ?? "", p.orders?.status ?? "",
+      ]);
+    }
+    // links with no order behind them are not in order_payments
+    for (const r of (reqs ?? []) as Req[]) {
+      if (r.order_id) continue;
+      rows.push([beirutYmd(r.paid_at), r.paid_at, `Payment link PL${r.number}`, "", r.customer_name ?? "", usdNum(r.amount_usd_cents), r.gateway_ref ?? "", r.reason, ""]);
+    }
+    rows.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+    downloadCsv(`bach-card-payments-${from}-to-${to}.csv`,
+      ["Date", "Time (UTC)", "Type", "Order", "Customer", "Amount USD", "Bank Reference", "Reason", "Order Status"],
+      rows);
+    return rows.length;
+  }
+
   const REPORTS: Array<{ key: string; title: string; desc: string; ranged: boolean; fn: () => Promise<number> }> = [
     { key: "orders", title: "الطلبات", desc: "كل طلب: القناة، الحالة، الدفع، المبالغ بالدولار والليرة وسعر الصرف.", ranged: true, fn: exportOrders },
     { key: "items", title: "تفاصيل القطع المباعة", desc: "سطر لكل قطعة مباعة — لتحليل أداء المنتجات.", ranged: true, fn: exportItems },
     { key: "journal", title: "اليومية المالية", desc: "يوم بيوم: مبيعات، خصومات، TVA، كاش داخل وخارج بالعملتين (§9).", ranged: true, fn: exportDailyJournal },
+    { key: "card", title: "دفعات البطاقة (بنك بلوم)", desc: "كل دفعة بطاقة مع مرجع البنك — طلبات وروابط دفع — للمطابقة مع كشف التسوية من البنك.", ranged: true, fn: exportCardPayments },
     { key: "eod", title: "تسكيرات اليوم", desc: "المتوقع مقابل المعدود مع الفروقات — سجل المطابقة.", ranged: true, fn: exportCloseouts },
     { key: "inventory", title: "المخزون الكامل", desc: "لقطة اليوم: كل SKU مع الكميات والكلفة والأسعار.", ranged: false, fn: exportInventory },
     { key: "customers", title: "الزبائن", desc: "الأسماء، التواصل، الموافقة التسويقية، وقيمة كل زبون.", ranged: false, fn: exportCustomers },

@@ -191,6 +191,18 @@ export default function TrackOrderPage() {
               <span>{t(locale, "sf.co.total")}</span>
               <span className="tabular-nums">{usd(order.total_usd_cents)}</span>
             </p>
+            {order.status === "cancelled" || order.status === "returned" ? null : (
+              <p className="type-meta mt-2 flex justify-between">
+                <span className="text-muted-foreground">{t(locale, "sf.co.payment")}</span>
+                <span>
+                  {order.payment === "cybersource" || order.payment === "stripe"
+                    ? t(locale, order.status === "pending" ? "sf.track.awaitingPayment" : "sf.track.paidCard")
+                    : order.payment === "whish"
+                      ? t(locale, "sf.confirmed.paidWallet")
+                      : t(locale, isPickup ? "sf.track.payAtShop" : "sf.track.payOnDelivery")}
+                </span>
+              </p>
+            )}
             <p className="mt-2 text-xs text-muted-foreground" dir="ltr">
               {t(locale, "sf.trackOrder.placed")} {dateFmt(order.created_at)}
               {!isPickup && order.city ? ` · ${order.city}` : ""}
