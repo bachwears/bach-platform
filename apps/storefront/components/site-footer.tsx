@@ -2,6 +2,7 @@ import Link from "next/link";
 import { t } from "@bach/i18n";
 import { Icon } from "@bach/ui/components/icon";
 
+import { CardMarks } from "./card-marks";
 import { NewsletterForm } from "./newsletter-form";
 import { publishedLegalPages } from "../lib/legal";
 import { getLocale, lhref } from "../lib/locale";
@@ -97,7 +98,11 @@ export async function SiteFooter() {
             {shipping.notice}
           </p>
         ) : null}
-        <p className={`type-meta pb-10 text-muted-foreground ${shipping.lebanonOnly ? "mt-4" : "mt-16"}`}>© BACH Wears · Menswear, Lebanon</p>
+        <p className={`type-meta flex flex-wrap items-center gap-x-3 gap-y-2 normal-case text-muted-foreground ${shipping.lebanonOnly ? "mt-6" : "mt-16"}`}>
+          <CardMarks />
+          {t(locale, "sf.footer.payments")}
+        </p>
+        <p className="type-meta mt-4 pb-10 text-muted-foreground">© BACH Wears · Menswear, Lebanon</p>
       </div>
     </footer>
   );

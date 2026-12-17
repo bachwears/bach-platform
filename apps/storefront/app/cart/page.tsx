@@ -13,6 +13,7 @@ import { DeliveryProgress } from "../../components/delivery-progress";
 import { useShippingScope } from "../../lib/use-shipping-scope";
 import { Icon } from "@bach/ui/components/icon";
 import { PointsEarn } from "../../components/points-earn";
+import { CardMarks } from "../../components/card-marks";
 import { lineKey, onCartChange, readCart, removeOutfit, setQuantity, type CartLine } from "../../lib/cart";
 import { usePricedCart } from "../../lib/priced-cart";
 import { colourPhoto, photoSrc } from "../../lib/media";
@@ -491,7 +492,7 @@ export default function CartPage() {
                       : t(locale, "sf.cart.freeDelivery")}
                   </p>
                   <PointsEarn goods={subtotal} signedIn={signedIn !== false} />
-                  <p className="type-meta mt-4 hidden normal-case text-muted-foreground lg:block">{t(locale, "sf.cart.codNote")}</p>
+                  <p className="type-meta mt-4 hidden items-center gap-2 normal-case text-muted-foreground lg:flex"><CardMarks />{t(locale, "sf.cart.codNote")}</p>
                 </div>
                 {overStock ? (
                   <button type="button" disabled className="type-label h-12 w-40 shrink-0 bg-foreground text-background opacity-40 lg:mt-6 lg:w-full">

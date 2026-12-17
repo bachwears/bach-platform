@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@bach/i18n";
 
+import { CardMarks } from "./card-marks";
 import { lhref, useLocale } from "../lib/locale-client";
 import { track } from "../lib/track";
 
@@ -160,8 +161,7 @@ export function CardPayment({ orderId }: { orderId: string }) {
       ) : null}
 
       <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span className="type-meta border px-2 py-1 text-foreground">Visa</span>
-        <span className="type-meta border px-2 py-1 text-foreground">Mastercard</span>
+        <CardMarks />
         <span>{t(locale, "sf.pay.accepted")}</span>
       </p>
 

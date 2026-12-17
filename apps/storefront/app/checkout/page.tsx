@@ -15,6 +15,7 @@ import { useShippingScope } from "../../lib/use-shipping-scope";
 import { Icon } from "@bach/ui/components/icon";
 import { DeliveryProgress } from "../../components/delivery-progress";
 import { PointsEarn } from "../../components/points-earn";
+import { CardMarks } from "../../components/card-marks";
 import { lhref, useLocale } from "../../lib/locale-client";
 import { track } from "../../lib/track";
 import { isLebanesePhone } from "../../lib/phone";
@@ -427,7 +428,7 @@ export default function CheckoutPage() {
     <div className="min-h-dvh bg-background">
       <main data-checkout className="mx-auto max-w-[1440px] px-4 pb-16 pt-8 sm:px-8">
         <h1 className="type-heading">{t(locale, "sf.co.title")}</h1>
-        <p className="mt-2 text-xs text-muted-foreground">{t(locale, "sf.co.sub")}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t(locale, cardKind ? "sf.co.subCard" : "sf.co.sub")}</p>
         {notice ? <p className="mt-4 border border-foreground px-4 py-3 text-xs">{notice}</p> : null}
 
         <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-20">
@@ -517,7 +518,8 @@ export default function CheckoutPage() {
                   ) : null}
                 </dl>
                 <p className="text-xs text-muted-foreground">
-                  {pickup.payNote ? `${pickup.payNote}. ` : ""}
+                  {/* the pay-at-the-shop line only when that is how this order is paid */}
+                  {!payingCard && payMethod !== "wallet" && pickup.payNote ? `${pickup.payNote}. ` : ""}
                   {t(locale, "sf.co.pickupReady")}
                 </p>
                 <Field label={t(locale, "sf.co.notesPickup")}>
@@ -566,10 +568,7 @@ export default function CheckoutPage() {
                     cardKind,
                     t(locale, "sf.co.card"),
                     <>
-                      <span className="mb-2 flex flex-wrap gap-2">
-                        <span className="type-meta border px-2 py-1 text-foreground">Visa</span>
-                        <span className="type-meta border px-2 py-1 text-foreground">Mastercard</span>
-                      </span>
+                      <CardMarks className="mb-2 flex" />
                       {t(locale, "sf.co.cardSub")}
                     </>,
                   )}

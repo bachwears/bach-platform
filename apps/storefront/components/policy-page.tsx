@@ -15,7 +15,7 @@ export interface PolicyContent {
 export const policyFallbacks: Record<"shipping" | "returns" | "privacy" | "terms", { title: string; body: string }> = {
   shipping: {
     title: "Delivery & Shipping",
-    body: "We deliver Lebanon-wide. Every order is confirmed by phone before dispatch.\n\nThe courier fee is settled on arrival — cash on delivery in USD or LBP.",
+    body: "We deliver Lebanon-wide. Every order is confirmed by phone before dispatch.\n\nPay by card online (Visa or Mastercard), or cash on delivery in USD or LBP.",
   },
   returns: {
     title: "Returns & Exchanges",

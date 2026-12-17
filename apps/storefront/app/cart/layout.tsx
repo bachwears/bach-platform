@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Bag — BACH Wears",
-  description: "Your BACH Wears shopping bag and saved favourites. Cash on delivery across Lebanon, in USD or LBP.",
+  description: "Your BACH Wears shopping bag and saved favourites. Pay by card or cash on delivery across Lebanon.",
   robots: { index: false, follow: true },
 };
 

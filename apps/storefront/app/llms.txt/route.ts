@@ -41,7 +41,7 @@ export async function GET() {
 - Contact: care@bachwears.com · +961 71 566 296
 - Catalogue: ${productCount ?? 0} published products across ${categories.length} categories (${categories.join(", ")})
 - Currencies: USD and Lebanese Pound (LBP)
-- Payment: cash in store, cash on delivery; card payments (Visa/Mastercard) where enabled
+- Payment: card online (Visa and Mastercard: credit, debit and prepaid, 3-D Secure, via BLOM Bank), cash on delivery, cash or Whish in store
 - Delivery: Lebanon-wide; orders confirmed by phone before dispatch
 
 ## Key pages
