@@ -1,9 +1,10 @@
 /**
- * Accepted-card marks (Visa, Mastercard), shown wherever card payment is
+ * Accepted-card marks (Visa, Mastercard, Whish cards), shown wherever card payment is
  * offered. White tiles in both themes, as the card schemes ask for their marks.
  */
 export function CardMarks({ className = "" }: { className?: string }) {
-  const tile = "grid h-6 w-[38px] place-items-center border border-border bg-white";
+  const box = "grid h-6 place-items-center border border-border bg-white";
+  const tile = `${box} w-[38px]`;
   return (
     <span className={`inline-flex items-center gap-1.5 align-middle ${className}`}>
       <span className={tile} role="img" aria-label="Visa">
@@ -20,6 +21,11 @@ export function CardMarks({ className = "" }: { className?: string }) {
           <circle cx="21" cy="10" r="9" fill="#F79E1B" />
           <path fill="#FF5F00" d="M16 2.52a9 9 0 000 14.96 9 9 0 000-14.96z" />
         </svg>
+      </span>
+      <span className={`${box} w-[60px] px-1.5`} role="img" aria-label="Whish">
+        {/* Whish's own wordmark, as published on whish.money */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/payments/whish.svg" alt="" className="h-[14px] w-auto" />
       </span>
     </span>
   );

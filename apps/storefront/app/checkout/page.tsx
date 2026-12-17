@@ -568,7 +568,7 @@ export default function CheckoutPage() {
                     cardKind,
                     t(locale, "sf.co.card"),
                     <>
-                      <CardMarks className="mb-2 flex" />
+                      <span className="mb-2 block"><CardMarks /></span>
                       {t(locale, "sf.co.cardSub")}
                     </>,
                   )}
